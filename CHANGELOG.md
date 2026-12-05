@@ -4,6 +4,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 - Fix crash of the CuPy backend when CuPy returns a GPU UUID that is shorter than 16 bytes. The UUID is `None` in this case.
+- Skip a configuration if its launch runs out of memory (`CUDA_ERROR_OUT_OF_MEMORY`), instead of stopping the tuning of the shape.
 
 ## [1.6.0] - 2026-11-13
 - Extended Julia functionality:
