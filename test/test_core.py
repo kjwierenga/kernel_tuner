@@ -8,7 +8,9 @@ try:
 except ImportError:
     from unittest.mock import patch
 
-from kernel_tuner import core
+from unittest.mock import MagicMock
+
+from kernel_tuner import core, util
 from kernel_tuner.interface import Options
 
 from .context import skip_if_no_cuda
@@ -261,3 +263,39 @@ template<typename TF> __global__ void __launch_bounds__(THREADS_PER_BLOCK, BLOCK
 
     # test that the template wrapper matches the right kernel (the second not the first)
     assert 'extern "C" __global__ void __launch_bounds__(THREADS_PER_BLOCK, BLOCKS_PER_SM) vector_add1_wrapper(float * c, const float *__restrict__ a, float * b, int n)' in ans
+
+
+def run_benchmark_with_launch_error(error):
+    """Call DeviceInterface.benchmark with a launch that raises the given error, without a GPU."""
+    device = MagicMock()
+    device.use_nvml = False
+    device.dev.observers = []
+    device.continuous_observers = []
+    device.benchmark_default.side_effect = error
+    instance = MagicMock()
+    instance.name = "kernel"
+    instance.threads = (32, 1, 1)
+    instance.grid = (1, 1, 1)
+    instance.params = {"block_size_x": 32}
+    return core.DeviceInterface.benchmark(device, "func", "gpu_args", instance, False, "time")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "CUDA_ERROR_OUT_OF_MEMORY: out of memory",
+        "cupy_backends.cuda.api.driver.CUDADriverError: CUDA_ERROR_OUT_OF_MEMORY: out of memory",
+        "too many resources requested for launch",
+    ],
+)
+def test_benchmark_skips_launch_that_runs_out_of_resources(message):
+    """A launch that fails for lack of resources is a failed configuration, not a failed tuning run."""
+    result = run_benchmark_with_launch_error(RuntimeError(message))
+    assert isinstance(result["__error__"], util.RuntimeFailedConfig)
+
+
+def test_benchmark_raises_unknown_launch_error():
+    """Other launch errors stop the tuning run."""
+    with pytest.raises(RuntimeError, match="something else"):
+        run_benchmark_with_launch_error(RuntimeError("something else"))
+

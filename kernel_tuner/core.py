@@ -558,17 +558,20 @@ class DeviceInterface(object):
                 "INVALID_WORK_GROUP_SIZE",
                 "a bounds error was thrown during kernel execution",
                 "Julia kernel launch failed",
+                # The launch needs memory that is not free, for example the local memory of a kernel
+                # that spills many registers. The arguments are allocated before the benchmark, so an
+                # allocation that runs out of memory is not skipped here.
+                "CUDA_ERROR_OUT_OF_MEMORY",
             ]
-            if any([skip_str in str(e) for skip_str in skippable_exceptions]):
+            skip_reason = next((skip_str for skip_str in skippable_exceptions if skip_str in str(e)), None)
+            if skip_reason is not None:
                 logging.debug("benchmark fails due to runtime failure / too many resources required")
                 if "julia" in str(e).lower() and verbose:
                     warn(
                         f"skipping config {util.get_instance_string(instance.params)} reason: Julia kernel launch failed because of:\n{e}"
                     )
                 elif verbose:
-                    print(
-                        f"skipping config {util.get_instance_string(instance.params)} reason: too many resources requested for launch"
-                    )
+                    print(f"skipping config {util.get_instance_string(instance.params)} reason: {skip_reason}")
                 result["__error__"] = util.RuntimeFailedConfig()
             else:
                 logging.debug("benchmark encountered runtime failure: " + str(e))

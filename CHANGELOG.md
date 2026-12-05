@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
+- Skip a configuration if its launch runs out of memory (`CUDA_ERROR_OUT_OF_MEMORY`), instead of stopping the tuning of the shape.
 
 ## [1.6.0] - 2026-11-13
 - Extended Julia functionality:
